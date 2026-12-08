@@ -1,83 +1,154 @@
 ---
+import { getCollection } from 'astro:content'
 import Layout from '../layouts/Layout.astro'
-import ContactButton from '../components/ContactButton.astro'
-import TabNavigator from '../components/TabNavigator.astro'
+import Sidebar from '../components/Sidebar.astro'
+import FilterBar from '../components/FilterBar.astro'
+import ExperienceItemCard from '../components/ExperienceItemCard.astro'
+import ProjectGridCard from '../components/ProjectGridCard.astro'
+import { WORK_DOMAINS, WORK_TYPES } from '../content.config'
+import { sortWorkEntries } from '../utils/work'
 
-import profilePic from '../assets/me.jpg'
+const profileEntries = await getCollection('profile')
+const profileEntry = profileEntries[0]
+if (!profileEntry) {
+    throw new Error('Missing src/content/profile/profile.yaml')
+}
+const profile = profileEntry.data
 
-import { contacts } from '../data/contacts'
+const allWork = sortWorkEntries(await getCollection('work'))
+const experienceWork = allWork.filter((entry) => entry.data.section === 'experience')
+const featuredProjects = allWork.filter(
+    (entry) => entry.data.section === 'project' && entry.data.tier === 'featured',
+)
+const archiveWork = allWork.filter(
+    (entry) => entry.data.section === 'project' && entry.data.tier === 'archive',
+)
+
+const presentTypes = WORK_TYPES.filter((t) => allWork.some((entry) => entry.data.type === t))
+const presentDomains = WORK_DOMAINS.filter((d) =>
+    allWork.some((entry) => entry.data.domains.includes(d)),
+)
 ---
 
 <Layout>
     <div
-        class="w-full px-4 sm:px-12 lg:px-10 py-[5vh] flex flex-col lg:flex-row gap-8 justify-center overflow-x-hidden"
+        class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-7 px-5 py-6 sm:px-8 lg:grid-cols-[minmax(300px,345px)_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-9"
     >
-        <div class="lg:basis-[34.5rem] flex flex-col items-stretch gap-5">
-            <div class="flex flex-col sm:flex-row lg:flex-col gap-3.5 sm:gap-5 lg:gap-3.5">
-                <div
-                    class="flex-2 flex gap-3 items-center justify-start p-3 rounded-3xl bg-stone-950"
-                >
-                    <div class="w-21 sm:w-23 aspect-[7/8] bg-white rounded-2xl overflow-hidden">
-                        <img
-                            src={profilePic.src}
-                            alt="Portrait of Tancrède Lamort de Gail"
-                            class="w-full h-full object-cover"
-                        />
-                    </div>
-                    <div
-                        class="flex-5 lg:flex-[1.6] h-full flex flex-col justify-center gap-x-1.5 lg:flex-wrap min-w-0 w-full
-                            text-[30px] sm:text-[32px] leading-[0.92] font-medium"
-                    >
-                        <span class="break-words whitespace-normal text-base sm:text-lg mb-1"
-                            >👋 Hey, I'm</span
-                        >
-                        <span class="break-words whitespace-normal text-lime-200 text-glow-s">
-                            Tancrède
-                        </span>
-                        <span class="whitespace-normal text-lime-200 text-glow-s">
-                            Lamort de Gail
-                        </span>
-                    </div>
-                </div>
+        <Sidebar profile={profile} />
 
-                <div
-                    class="-m-3 p-3 flex-1 flex flex-row sm:flex-col lg:flex-row flex-wrap justify-start sm:justify-center lg:justify-start gap-2 font-regular overflow-clip"
-                >
-                    {contacts.map((contact) => <ContactButton {...contact} />)}
-                </div>
-            </div>
-            <div class="flex flex-col gap-3 overflow-auto max-h-[40vh] lg:max-h-full">
-                <p>
-                    Hello! I'm Tancrède, a computer scientist and robotics engineer-in-training.
-                    I've always been captivated by the process of turning complex ideas into
-                    tangible reality, a passion that took me from a First-Class Honours CS degree at
-                    McGill to my current MSc in Robotics at EPFL, where I'm focused on building the
-                    brains behind intelligent machines.
-                </p>
-                <p>
-                    From programming autonomous robots to creating practical, robust software
-                    systems, or spending sleepless nights designing and developing games, I'm
-                    blending technical skill with creative expression in all kinds of projects. And
-                    even outside of projects I'm learning non-stop. You'll find me lost in the
-                    trenches of AI/ML research, exploring novel open-source projects, or binging the
-                    latest talks, blogs & videos on everything from control theory to systems design
-                    - chasing my curiosity down any rabbit hole I can find to stay on the cutting
-                    edge.
-                </p>
-                <p>
-                    My goal is to build resilient, impactful systems, whether they're navigating the
-                    physical world or processing massive datasets. Looking ahead, I am eager to
-                    translate my academic background into industry experience and am actively
-                    seeking a challenging 6-month internship beginning in late Summer/Fall 2026. I'm
-                    particularly excited by opportunities in ML engineering, robotics, and applied
-                    AI research. I'm always eager to connect with others who share a fascination for
-                    this fast-moving field - whether you want to discuss the latest research,
-                    exchange ideas, or just say hi, please feel free to reach out.
-                </p>
-            </div>
-        </div>
-        <div class="max-h-[72vh] sm:max-h-[84vh] lg:max-h-full basis-3xl flex flex-col">
-            <TabNavigator />
-        </div>
+        <main class="flex min-w-0 flex-col gap-5">
+            <FilterBar
+                types={presentTypes}
+                domains={presentDomains}
+                totalCount={allWork.length}
+            />
+
+            {
+                experienceWork.length > 0 && (
+                    <section
+                        aria-labelledby="experience-heading"
+                        class="flex flex-col gap-3"
+                        data-section-block="experience"
+                    >
+                        <div class="flex items-baseline justify-between gap-2 px-1">
+                            <h2
+                                id="experience-heading"
+                                class="text-[1.05rem] font-semibold text-lime-100/95"
+                            >
+                                Experience
+                            </h2>
+                            <span class="text-xs text-[var(--color-ink-muted)]">
+                                Industry R&amp;D, lab research &amp; robotics teams
+                            </span>
+                        </div>
+
+                        <div class="flex flex-col gap-3">
+                            {experienceWork.map((entry) => (
+                                <ExperienceItemCard entry={entry} />
+                            ))}
+                        </div>
+                    </section>
+                )
+            }
+
+            {
+                featuredProjects.length > 0 && (
+                    <section
+                        aria-labelledby="projects-heading"
+                        class="flex flex-col gap-3"
+                        data-section-block="projects"
+                    >
+                        <div class="flex items-baseline justify-between gap-2 px-1">
+                            <h2
+                                id="projects-heading"
+                                class="text-[1.05rem] font-semibold text-lime-100/95"
+                            >
+                                Selected projects
+                            </h2>
+                            <span class="text-xs text-[var(--color-ink-muted)]">
+                                World models, AVs, RL &amp; optimal control
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            {featuredProjects.map((entry, idx) => (
+                                <ProjectGridCard
+                                    entry={entry}
+                                    sectionKey="projects"
+                                    eagerMedia={idx < 4}
+                                />
+                            ))}
+                        </div>
+                    </section>
+                )
+            }
+
+            {
+                archiveWork.length > 0 && (
+                    <section
+                        aria-labelledby="archive-heading"
+                        class="flex flex-col gap-3"
+                        data-section-block="archive"
+                    >
+                        <div class="flex items-baseline justify-between gap-2 px-1">
+                            <h2
+                                id="archive-heading"
+                                class="text-[1.05rem] font-semibold text-[var(--color-ink-strong)]/90"
+                            >
+                                Earlier work
+                            </h2>
+                            <span class="text-xs text-[var(--color-ink-muted)]">
+                                Systems, graphics, web &amp; games
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            {archiveWork.map((entry) => (
+                                <ProjectGridCard entry={entry} sectionKey="archive" />
+                            ))}
+                        </div>
+                    </section>
+                )
+            }
+
+            <p
+                data-filter-empty
+                class="cozy-card hidden rounded-xl px-5 py-7 text-center text-sm text-[var(--color-ink-muted)]"
+            >
+                No work items match this combination of filters.
+            </p>
+
+            <footer class="px-1 pt-1 pb-4 text-xs text-[var(--color-ink-muted)]/75">
+                {profile.firstName} {profile.lastName} · {profile.location}
+            </footer>
+        </main>
     </div>
+
+    <script>
+        import { initWorkFilter } from '../scripts/workFilter'
+        import { initRobotCanvas } from '../scripts/robotCanvas'
+
+        initWorkFilter()
+        initRobotCanvas()
+    </script>
 </Layout>

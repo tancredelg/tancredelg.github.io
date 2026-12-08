@@ -1,0 +1,47 @@
+---
+import { getWorkLinks, type WorkLinks } from '../utils/work'
+
+interface Props {
+    links?: WorkLinks
+    compact?: boolean
+}
+
+const { links, compact = false } = Astro.props
+const normalizedLinks = getWorkLinks(links)
+---
+
+{
+    normalizedLinks.length > 0 && (
+        <div class="flex flex-wrap items-center gap-1.5">
+            {normalizedLinks.map((link) => (
+                <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class:list={[
+                        'inline-flex items-center gap-1 rounded-md font-medium transition-all duration-150',
+                        compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs',
+                        link.key === 'paper' || link.key === 'code'
+                            ? 'bg-lime-200/90 text-stone-950 hover:bg-lime-100 shadow-sm shadow-black/30'
+                            : 'bg-white/[0.1] text-stone-200 hover:bg-white/[0.18] hover:text-stone-50',
+                    ]}
+                >
+                    <span>{link.label}</span>
+                    <svg
+                        class="size-2.5 shrink-0 opacity-75"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M5.5 3.5h7v7" />
+                        <path d="M12.5 3.5 3.5 12.5" />
+                    </svg>
+                </a>
+            ))}
+        </div>
+    )
+}

@@ -1,22 +1,68 @@
 ---
 import '../styles/global.css'
+
+interface Props {
+    title?: string
+    description?: string
+}
+
+const {
+    title = 'Tancrède Lamort de Gail — Robotics & Embodied AI',
+    description = 'Personal portfolio of Tancrède Lamort de Gail — MSc Robotics at EPFL, focusing on world models, representation learning, reinforcement learning, and autonomous systems.',
+} = Astro.props
 ---
 
 <!doctype html>
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="description" content={description} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <meta name="generator" content={Astro.generator} />
-        <title>Tancrède Lamort de Gail</title>
+        <title>{title}</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=JetBrains+Mono:wght@400;500&family=Rubik:wght@400;500;600&display=swap"
+            rel="stylesheet"
+        />
     </head>
-    <body>
-        <slot />
+    <body class="antialiased selection:bg-lime-200/25 selection:text-lime-100">
+        <canvas
+            id="robot-canvas"
+            class="fixed inset-0 z-0 pointer-events-none hidden md:block"
+            aria-hidden="true"></canvas>
+
+        <div class="page-shell relative z-10 min-h-screen">
+            <slot />
+        </div>
+
+        <div
+            id="robot-control"
+            class="fixed bottom-4 left-4 z-20 hidden md:flex items-center gap-1 rounded-full bg-stone-950/75 px-2.5 py-1.5 font-mono text-[11px] text-stone-300/85 shadow-[0_6px_22px_rgba(0,0,0,0.35)] backdrop-blur-md transition-opacity opacity-70 hover:opacity-100"
+        >
+            <button
+                type="button"
+                data-robot-cycle
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-colors hover:bg-white/[0.08] hover:text-lime-200"
+                title="Switch background robot mode"
+            >
+                <span
+                    data-robot-dot
+                    class="size-1.5 rounded-full bg-lime-200 shadow-[0_0_8px_rgba(190,255,175,0.8)]"
+                    aria-hidden="true"></span>
+                <span data-robot-label>bot</span>
+            </button>
+            <button
+                type="button"
+                data-robot-toggle
+                class="cursor-pointer rounded-full px-1.5 py-0.5 text-stone-400 transition-colors hover:bg-white/[0.08] hover:text-stone-100"
+                title="Pause or resume background robot"
+                aria-label="Pause or resume background robot"
+            >
+                pause
+            </button>
+        </div>
     </body>
-    <script>
-        window.addEventListener('DOMContentLoaded', () => {
-            document.body.classList.add('body-animate-in')
-        })
-    </script>
 </html>

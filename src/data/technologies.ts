@@ -1,18 +1,10 @@
-export interface TechProps {
-    title: string
-    url: string
-    logo: {
-        type: 'img' | 'svg' | 'html'
-        value: string | ImageMetadata | ((props: any) => any)
-    }
-}
+import type { ImageMetadata } from 'astro'
 
 import pythonLogo from '../assets/logos-icons/python-logo-only-cropped.png'
 import javaLogo from '../assets/logos-icons/java-logo-small.svg'
 import cLogo from '../assets/logos-icons/c-logo.svg'
 import cppLogo from '../assets/logos-icons/c++-logo.svg'
 import jsLogo from '../assets/logos-icons/js-logo.svg'
-// import tsLogo from '../assets/logos-icons/typescript-logo.svg'
 import unrealLogo from '../assets/logos-icons/unreal-engine-logo.svg'
 import unityLogo from '../assets/logos-icons/unity-logo.svg'
 import flaskLogo from '../assets/logos-icons/flask-logo-cropped.png'
@@ -30,113 +22,112 @@ import casadiLogo from '../assets/logos-icons/casadi-logo-light.svg'
 import webotsLogo from '../assets/logos-icons/webots-logo.png'
 import thymioLogo from '../assets/logos-icons/thymio-logo.png'
 
-export const technologies: Record<string, TechProps> = {
+export type TechLogo =
+    | { type: 'img'; value: ImageMetadata }
+    | { type: 'svg'; value: ((props: Record<string, unknown>) => unknown) | ImageMetadata }
+    | { type: 'text'; value: string }
+
+export interface TechEntry {
+    title: string
+    url: string
+    logo: TechLogo
+}
+
+export const technologies = {
     python: {
         title: 'Python',
         url: 'https://www.python.org/',
         logo: { type: 'img', value: pythonLogo },
-    },
-    java: {
-        title: 'Java',
-        url: 'https://www.java.com/',
-        logo: { type: 'svg', value: javaLogo },
-    },
-    c: {
-        title: 'C',
-        url: 'https://www.c-language.org/',
-        logo: { type: 'svg', value: cLogo },
     },
     cpp: {
         title: 'C++',
         url: 'https://isocpp.org/',
         logo: { type: 'svg', value: cppLogo },
     },
+    c: {
+        title: 'C',
+        url: 'https://www.c-language.org/',
+        logo: { type: 'svg', value: cLogo },
+    },
+    java: {
+        title: 'Java',
+        url: 'https://www.java.com/',
+        logo: { type: 'svg', value: javaLogo },
+    },
     js: {
         title: 'JavaScript',
         url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript',
         logo: { type: 'svg', value: jsLogo },
     },
-    // ts: {
-    //     title: 'TypeScript',
-    //     url: 'https://www.typescriptlang.org/',
-    //     logo: { type: 'svg', value: tsLogo },
-    // },
-    unreal: {
-        title: 'Unreal Engine',
-        url: 'https://www.unrealengine.com/',
-        logo: { type: 'svg', value: unrealLogo },
+    pytorch: {
+        title: 'PyTorch',
+        url: 'https://pytorch.org/',
+        logo: { type: 'text', value: 'PyTorch' },
     },
-    unity: {
-        title: 'Unity',
-        url: 'https://unity.com/',
-        logo: { type: 'svg', value: unityLogo },
+    lightning: {
+        title: 'PyTorch Lightning',
+        url: 'https://lightning.ai/docs/pytorch/stable/',
+        logo: { type: 'text', value: 'Lightning' },
     },
-    flask: {
-        title: 'Flask',
-        url: 'https://flask.palletsprojects.com/',
-        logo: { type: 'img', value: flaskLogo },
+    hydra: {
+        title: 'Hydra',
+        url: 'https://hydra.cc/',
+        logo: { type: 'text', value: 'Hydra' },
     },
-    htmx: {
-        title: 'htmx',
-        url: 'https://htmx.org/',
-        logo: {
-            type: 'html',
-            value: `
-            <div class="font-bold h-full flex items-center justify-center" style="font-size: 110%;">
-                &lt;<span class="text-blue-400">/</span>&gt; htm<span class="text-blue-400">x</span>
-            </div>
-            `,
-        },
+    wandb: {
+        title: 'Weights & Biases',
+        url: 'https://wandb.ai/',
+        logo: { type: 'text', value: 'W&B' },
     },
-    sqlite: {
-        title: 'SQLite',
-        url: 'https://sqlite.org/',
-        logo: { type: 'svg', value: sqliteLogo },
+    vllm: {
+        title: 'vLLM',
+        url: 'https://docs.vllm.ai/',
+        logo: { type: 'text', value: 'vLLM' },
     },
-    tailwind: {
-        title: 'Tailwind CSS',
-        url: 'https://tailwindcss.com/',
-        logo: { type: 'svg', value: tailwindLogo },
+    verl: {
+        title: 'verl',
+        url: 'https://github.com/volcengine/verl',
+        logo: { type: 'text', value: 'verl' },
     },
-    zookeeper: {
-        title: 'Apache ZooKeeper',
-        url: 'https://zookeeper.apache.org/',
-        logo: { type: 'img', value: zookeeperLogo },
+    nuscenes: {
+        title: 'nuScenes',
+        url: 'https://www.nuscenes.org/',
+        logo: { type: 'text', value: 'nuScenes' },
     },
-    openai: {
-        title: 'OpenAI',
-        url: 'https://openai.com/api/',
-        logo: { type: 'svg', value: openaiLogo },
+    openmmlab: {
+        title: 'OpenMMLab',
+        url: 'https://openmmlab.com/',
+        logo: { type: 'text', value: 'OpenMMLab' },
     },
-    opencv: {
-        title: 'OpenCV',
-        url: 'https://opencv.org/',
-        logo: { type: 'img', value: opencvLogo },
+    nuplan: {
+        title: 'nuPlan',
+        url: 'https://www.nuscenes.org/nuplan',
+        logo: { type: 'text', value: 'nuPlan' },
     },
-    moderngl: {
-        title: 'ModernGL',
-        url: 'https://moderngl.readthedocs.io/',
-        logo: { type: 'img', value: modernglLogo },
+    ros2: {
+        title: 'ROS 2',
+        url: 'https://docs.ros.org/',
+        logo: { type: 'text', value: 'ROS 2' },
     },
-    alfworld: {
-        title: 'ALFWorld',
-        url: 'https://alfworld.github.io/',
-        logo: { type: 'html', value: 'ALFWorld' },
+    'isaac-sim': {
+        title: 'NVIDIA Isaac Sim',
+        url: 'https://developer.nvidia.com/isaac/sim',
+        logo: { type: 'text', value: 'Isaac Sim' },
     },
-    ollama: {
-        title: 'Ollama',
-        url: 'https://ollama.com/',
-        logo: { type: 'img', value: ollamaLogo },
+    'isaac-lab': {
+        title: 'NVIDIA Isaac Lab',
+        url: 'https://isaac-sim.github.io/IsaacLab/',
+        logo: { type: 'text', value: 'Isaac Lab' },
     },
-    gemini: {
-        title: 'Gemini API',
-        url: 'https://ai.google.dev/gemini-api/docs/',
-        logo: { type: 'svg', value: geminiLogo },
+    jetson: {
+        title: 'NVIDIA Jetson',
+        url: 'https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/',
+        logo: { type: 'text', value: 'Jetson' },
     },
-    dspy: {
-        title: 'DSPy',
-        url: 'https://dspy.ai/',
-        logo: { type: 'img', value: dspyLogo },
+    docker: {
+        title: 'Docker',
+        url: 'https://www.docker.com/',
+        logo: { type: 'text', value: 'Docker' },
     },
     cvxpy: {
         title: 'CVXPY',
@@ -158,20 +149,78 @@ export const technologies: Record<string, TechProps> = {
         url: 'https://www.thymio.org/',
         logo: { type: 'img', value: thymioLogo },
     },
-}
+    opencv: {
+        title: 'OpenCV',
+        url: 'https://opencv.org/',
+        logo: { type: 'img', value: opencvLogo },
+    },
+    dspy: {
+        title: 'DSPy',
+        url: 'https://dspy.ai/',
+        logo: { type: 'img', value: dspyLogo },
+    },
+    gemini: {
+        title: 'Gemini API',
+        url: 'https://ai.google.dev/gemini-api/docs/',
+        logo: { type: 'svg', value: geminiLogo },
+    },
+    ollama: {
+        title: 'Ollama',
+        url: 'https://ollama.com/',
+        logo: { type: 'img', value: ollamaLogo },
+    },
+    openai: {
+        title: 'OpenAI',
+        url: 'https://openai.com/api/',
+        logo: { type: 'svg', value: openaiLogo },
+    },
+    alfworld: {
+        title: 'ALFWorld',
+        url: 'https://alfworld.github.io/',
+        logo: { type: 'text', value: 'ALFWorld' },
+    },
+    unreal: {
+        title: 'Unreal Engine',
+        url: 'https://www.unrealengine.com/',
+        logo: { type: 'svg', value: unrealLogo },
+    },
+    unity: {
+        title: 'Unity',
+        url: 'https://unity.com/',
+        logo: { type: 'svg', value: unityLogo },
+    },
+    flask: {
+        title: 'Flask',
+        url: 'https://flask.palletsprojects.com/',
+        logo: { type: 'img', value: flaskLogo },
+    },
+    htmx: {
+        title: 'htmx',
+        url: 'https://htmx.org/',
+        logo: { type: 'text', value: 'htmx' },
+    },
+    sqlite: {
+        title: 'SQLite',
+        url: 'https://sqlite.org/',
+        logo: { type: 'svg', value: sqliteLogo },
+    },
+    tailwind: {
+        title: 'Tailwind CSS',
+        url: 'https://tailwindcss.com/',
+        logo: { type: 'svg', value: tailwindLogo },
+    },
+    zookeeper: {
+        title: 'Apache ZooKeeper',
+        url: 'https://zookeeper.apache.org/',
+        logo: { type: 'img', value: zookeeperLogo },
+    },
+    moderngl: {
+        title: 'ModernGL',
+        url: 'https://moderngl.readthedocs.io/',
+        logo: { type: 'img', value: modernglLogo },
+    },
+} as const satisfies Record<string, TechEntry>
 
-/*
-'python': '/images/python-logo-only-cropped.png',
-'java': '/images/java-logo-small.svg',
-'c++': '/images/c++-logo.svg',
-'javascript': '/images/js-logo.svg',
-'unreal-engine': '/images/unreal-engine-logo.svg',
-'unity': '/images/unity-logo.svg',
-'flask': '/images/flask-logo-cropped.png',
-'htmx': '/images/htmx-logo.png',
-'sqlite': '/images/sqlite-logo.svg',
-'tailwindcss': '/images/tailwindcss-mark.d52e9897.svg',
-'apache-zookeeper': '/images/apache-zookeeper-logo.png',
-'opencv': '/images/opencv-logo.webp',
-'moderngl': '/images/moderngl-logo.png',
-*/
+export type TechnologyId = keyof typeof technologies
+
+export const TECHNOLOGY_IDS = Object.keys(technologies) as [TechnologyId, ...TechnologyId[]]

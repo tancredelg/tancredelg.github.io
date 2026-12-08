@@ -1,0 +1,93 @@
+---
+interface Props {
+    types: string[]
+    domains: string[]
+    totalCount: number
+}
+
+const { types, domains, totalCount } = Astro.props
+
+const typeDotColors: Record<string, string> = {
+    Industry: 'bg-lime-300',
+    Research: 'bg-teal-300',
+    Course: 'bg-indigo-300',
+    Club: 'bg-amber-300',
+    Personal: 'bg-stone-400',
+}
+---
+
+<section
+    class="cozy-card rounded-xl px-3 py-2"
+    aria-label="Filter work by type and domain"
+    data-obstacle
+    data-filter-bar
+>
+    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <div class="flex flex-wrap items-center gap-1">
+            {
+                types.map((type) => (
+                    <button
+                        type="button"
+                        data-filter-group="type"
+                        data-filter-value={type}
+                        aria-pressed="false"
+                        class="filter-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-white/[0.055] px-2 py-0.5 text-[11px] text-[var(--color-ink-body)] transition-all duration-150 hover:bg-white/[0.12] hover:text-[var(--color-ink-strong)]"
+                    >
+                        <span
+                            class:list={[
+                                'size-1.5 rounded-full opacity-80',
+                                typeDotColors[type] ?? 'bg-stone-400',
+                            ]}
+                            aria-hidden="true"
+                        />
+                        <span>{type}</span>
+                    </button>
+                ))
+            }
+        </div>
+
+        <span class="hidden h-3.5 w-px bg-white/15 sm:inline-block" aria-hidden="true"></span>
+
+        <div class="flex flex-wrap items-center gap-1">
+            {
+                domains.map((domain) => (
+                    <button
+                        type="button"
+                        data-filter-group="domain"
+                        data-filter-value={domain}
+                        aria-pressed="false"
+                        class="filter-pill cursor-pointer rounded-md bg-white/[0.055] px-2 py-0.5 text-[11px] text-[var(--color-ink-body)] transition-all duration-150 hover:bg-white/[0.12] hover:text-[var(--color-ink-strong)]"
+                    >
+                        {domain}
+                    </button>
+                ))
+            }
+        </div>
+
+        <div class="ml-auto flex items-center gap-1.5">
+            <span
+                class="font-mono text-[10px] text-[var(--color-ink-muted)]"
+                data-filter-status
+                aria-live="polite"
+            >
+                {totalCount}
+            </span>
+            <button
+                type="button"
+                data-filter-reset
+                class="hidden cursor-pointer rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[10px] text-stone-300 transition-colors hover:bg-lime-200 hover:text-stone-950"
+            >
+                Reset
+            </button>
+        </div>
+    </div>
+</section>
+
+<style>
+    .filter-pill[aria-pressed='true'] {
+        background-color: var(--color-lime-200);
+        color: #111312;
+        font-weight: 500;
+        box-shadow: 0 0 12px rgba(190, 255, 175, 0.25);
+    }
+</style>
