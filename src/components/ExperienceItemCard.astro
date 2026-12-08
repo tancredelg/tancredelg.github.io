@@ -25,7 +25,6 @@ const typePillStyles: Record<string, string> = {
 
 <article
     class="cozy-card cozy-card-interactive experience-card group/card relative overflow-hidden rounded-xl py-2.5 pr-3.5 pl-4"
-    data-obstacle
     data-work-item
     data-section="experience"
     data-type={data.type}
@@ -47,12 +46,12 @@ const typePillStyles: Record<string, string> = {
                     )
                 }
                 <h3
-                    class="truncate text-[0.94rem] font-semibold leading-snug text-[var(--color-ink-strong)] transition-colors group-hover/card:text-lime-100"
+                    class="truncate text-[0.9rem] font-semibold leading-snug text-[var(--color-ink-strong)] transition-colors group-hover/card:text-lime-100"
                 >
                     {data.organization ?? data.title}
                     {
                         data.role && (
-                            <span class="font-sans text-[0.76rem] font-normal text-[var(--color-ink-muted)]">
+                            <span class="font-sans text-[0.74rem] font-normal text-[var(--color-ink-muted)]">
                                 {' '}
                                 · {data.role}
                             </span>
@@ -73,7 +72,7 @@ const typePillStyles: Record<string, string> = {
             </span>
         </div>
 
-        <p class="text-[0.785rem] leading-[1.48] text-[var(--color-ink-body)]">
+        <p class="text-[0.765rem] leading-[1.48] text-[var(--color-ink-body)]">
             {data.summary}
         </p>
 

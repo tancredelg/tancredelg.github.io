@@ -6,9 +6,9 @@ portrait: "../../assets/me.jpg"
 portraitAlt: "Portrait of Tancrède Lamort de Gail"
 
 bio:
-  - "Hello! I'm Tancrède, a computer scientist and robotics engineer-in-training. Turning complex ideas into tangible things has taken me from an Honours CS degree at McGill to an MSc in Robotics at EPFL, and most recently an R&D stint at Parrot—all chasing the same question: how to build smarter brains for physical machines."
-  - "Between teaching robots to see and plan, writing fast systems, and occasionally losing sleep over game dev or map tools, I love mixing technical craft with creative curiosity. Outside projects I'm usually down an AI or control-theory rabbit hole, out playing sports, drawing, or picking up a guitar."
-  - "Looking ahead, I'm seeking a 6-month MSc thesis / R&D internship in robotics or autonomous vehicles starting summer/fall 2027. Whether you want to talk research, swap ideas, or just say hi, feel free to reach out!"
+  - "Hi! I'm Tancrède, a recent McGill CS grad, now half-way into my Robotics Master's at EPFL. I just spent half a year at Parrot researching world models for drone nav, and now I've got a last semester of courses before I start my thesis. I love robots, and making them more intelligent."
+  - "If I'm not training models, tuning controllers, or reading papers, I'm probably making games and map tools (or busy with sports, drawing, or guitar). The robots wandering around this page are friends btw :)"
+  - "I'm on the lookout for a 6-month MSc thesis or internship in robotics / AVs from summer or fall 2027. If that sounds like you, or you just want to chat, hit me up! (LinkedIn or email is best)"
 
 contacts:
   - label: "GitHub"
@@ -30,10 +30,10 @@ education:
     logo: "../../assets/logos-icons/epfl-logo-cropped.png"
     degree: "MSc Robotics"
     period: "Sep 2025 – Dec 2027 (exp.)"
-    focus: "Focusing on mobile robotics and embodied AI—world models, RL, computer vision, MPC, and swarm robotics."
+    focus: "Focusing on mobile robots and embodied AI — world models, vision, RL, control, swarm robotics, all that jazz."
   - institution: "McGill University"
     url: "https://www.mcgill.ca"
     logo: "../../assets/logos-icons/mcgill-logo-s.jpg"
     degree: "BSc Honours Computer Science"
     period: "Aug 2022 – May 2025"
-    focus: "First-Class Honours (3.85 GPA). Dove into ML, distributed systems, and animation—plus McGill Robotics & GameDev McGill."
+    focus: "First-Class Honours, yay! Dove into ML, distributed systems, animation, CS for bio — plus McGill Robotics & GameDev McGill."

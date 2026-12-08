@@ -16,6 +16,7 @@
 
 @layer base {
     html {
+        font-size: 15px;
         font-family: var(--font-sans);
         color: var(--color-ink-body);
         background-color: var(--color-bg-bottom);

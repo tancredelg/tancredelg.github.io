@@ -28,7 +28,6 @@ const typePillStyles: Record<string, string> = {
 
 <article
     class="cozy-card cozy-card-interactive group/card relative flex flex-col justify-between gap-2 overflow-hidden rounded-xl p-3"
-    data-obstacle
     data-work-item
     data-section={sectionKey}
     data-type={data.type}
@@ -98,14 +97,14 @@ const typePillStyles: Record<string, string> = {
         </div>
 
         <h3
-            class="text-[0.92rem] font-semibold leading-snug text-[var(--color-ink-strong)] drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)] transition-colors group-hover/card:text-lime-100"
+            class="text-[0.89rem] font-semibold leading-snug text-[var(--color-ink-strong)] drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)] transition-colors group-hover/card:text-lime-100"
         >
             {data.title}
         </h3>
 
         <p
             class:list={[
-                'text-[0.765rem] leading-[1.48] text-[var(--color-ink-body)]/92 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]',
+                'text-[0.745rem] leading-[1.48] text-[var(--color-ink-body)]/92 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]',
                 hasVisual && 'max-w-[88%]',
             ]}
         >

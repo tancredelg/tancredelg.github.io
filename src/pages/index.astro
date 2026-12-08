@@ -28,127 +28,162 @@ const presentTypes = WORK_TYPES.filter((t) => allWork.some((entry) => entry.data
 const presentDomains = WORK_DOMAINS.filter((d) =>
     allWork.some((entry) => entry.data.domains.includes(d)),
 )
+
+const year = new Date().getFullYear()
 ---
 
 <Layout>
-    <div
-        class="mx-auto grid w-full max-w-6xl grid-cols-1 gap-7 px-5 py-6 sm:px-8 lg:grid-cols-[minmax(300px,345px)_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-9"
-    >
-        <Sidebar profile={profile} />
+    <div class="mx-auto w-full max-w-6xl px-5 sm:px-8 lg:px-10">
+        <div
+            class="grid grid-cols-1 gap-7 pt-6 pb-4 lg:grid-cols-[minmax(300px,345px)_minmax(0,1fr)] lg:gap-12 lg:pt-8"
+        >
+            <Sidebar profile={profile} />
 
-        <main class="flex min-w-0 flex-col gap-5">
-            <FilterBar
-                types={presentTypes}
-                domains={presentDomains}
-                totalCount={allWork.length}
-            />
-
-            {
-                experienceWork.length > 0 && (
-                    <section
-                        aria-labelledby="experience-heading"
-                        class="flex flex-col gap-3"
-                        data-section-block="experience"
-                    >
-                        <div class="flex items-baseline justify-between gap-2 px-1">
-                            <h2
-                                id="experience-heading"
-                                class="text-[1.05rem] font-semibold text-lime-100/95"
-                            >
-                                Experience
-                            </h2>
-                            <span class="text-xs text-[var(--color-ink-muted)]">
-                                Industry R&amp;D, lab research &amp; robotics teams
-                            </span>
-                        </div>
-
-                        <div class="flex flex-col gap-3">
-                            {experienceWork.map((entry) => (
-                                <ExperienceItemCard entry={entry} />
-                            ))}
-                        </div>
-                    </section>
-                )
-            }
-
-            {
-                featuredProjects.length > 0 && (
-                    <section
-                        aria-labelledby="projects-heading"
-                        class="flex flex-col gap-3"
-                        data-section-block="projects"
-                    >
-                        <div class="flex items-baseline justify-between gap-2 px-1">
-                            <h2
-                                id="projects-heading"
-                                class="text-[1.05rem] font-semibold text-lime-100/95"
-                            >
-                                Selected projects
-                            </h2>
-                            <span class="text-xs text-[var(--color-ink-muted)]">
-                                World models, AVs, RL &amp; optimal control
-                            </span>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            {featuredProjects.map((entry, idx) => (
-                                <ProjectGridCard
-                                    entry={entry}
-                                    sectionKey="projects"
-                                    eagerMedia={idx < 4}
-                                />
-                            ))}
-                        </div>
-                    </section>
-                )
-            }
-
-            {
-                archiveWork.length > 0 && (
-                    <section
-                        aria-labelledby="archive-heading"
-                        class="flex flex-col gap-3"
-                        data-section-block="archive"
-                    >
-                        <div class="flex items-baseline justify-between gap-2 px-1">
-                            <h2
-                                id="archive-heading"
-                                class="text-[1.05rem] font-semibold text-[var(--color-ink-strong)]/90"
-                            >
-                                Earlier work
-                            </h2>
-                            <span class="text-xs text-[var(--color-ink-muted)]">
-                                Systems, graphics, web &amp; games
-                            </span>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            {archiveWork.map((entry) => (
-                                <ProjectGridCard entry={entry} sectionKey="archive" />
-                            ))}
-                        </div>
-                    </section>
-                )
-            }
-
-            <p
-                data-filter-empty
-                class="cozy-card hidden rounded-xl px-5 py-7 text-center text-sm text-[var(--color-ink-muted)]"
+            <main
+                class="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8 lg:h-[calc(100dvh-4rem)] lg:self-start"
             >
-                No work items match this combination of filters.
-            </p>
+                <FilterBar
+                    types={presentTypes}
+                    domains={presentDomains}
+                    totalCount={allWork.length}
+                />
 
-            <footer class="px-1 pt-1 pb-4 text-xs text-[var(--color-ink-muted)]/75">
-                {profile.firstName} {profile.lastName} · {profile.location}
-            </footer>
-        </main>
+                <div
+                    class="feed-scroll flex min-h-0 flex-1 flex-col gap-9 lg:-mx-5 lg:overflow-y-auto lg:px-5 lg:pt-1 lg:pb-8"
+                    data-scroll-clip
+                >
+                    {
+                        experienceWork.length > 0 && (
+                            <section
+                                aria-labelledby="experience-heading"
+                                class="flex flex-col gap-3"
+                                data-section-block="experience"
+                            >
+                                <div class="flex items-baseline justify-between gap-2 px-1">
+                                    <h2
+                                        id="experience-heading"
+                                        class="text-[1rem] font-semibold text-lime-100/95"
+                                    >
+                                        Experience
+                                    </h2>
+                                    <span class="text-[11px] text-[var(--color-ink-muted)]">
+                                        Industry, labs &amp; robotics teams
+                                    </span>
+                                </div>
+
+                                <div class="flex flex-col gap-3" data-obstacle>
+                                    {experienceWork.map((entry) => (
+                                        <ExperienceItemCard entry={entry} />
+                                    ))}
+                                </div>
+                            </section>
+                        )
+                    }
+
+                    {
+                        featuredProjects.length > 0 && (
+                            <section
+                                aria-labelledby="projects-heading"
+                                class="flex flex-col gap-3"
+                                data-section-block="projects"
+                            >
+                                <div class="flex items-baseline justify-between gap-2 px-1">
+                                    <h2
+                                        id="projects-heading"
+                                        class="text-[1rem] font-semibold text-lime-100/95"
+                                    >
+                                        Selected projects
+                                    </h2>
+                                    <span class="text-[11px] text-[var(--color-ink-muted)]">
+                                        World models, AVs, RL &amp; control
+                                    </span>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-obstacle>
+                                    {featuredProjects.map((entry, idx) => (
+                                        <ProjectGridCard
+                                            entry={entry}
+                                            sectionKey="projects"
+                                            eagerMedia={idx < 4}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        )
+                    }
+
+                    {
+                        archiveWork.length > 0 && (
+                            <section
+                                aria-labelledby="archive-heading"
+                                class="flex flex-col gap-3"
+                                data-section-block="archive"
+                            >
+                                <div class="flex items-baseline justify-between gap-2 px-1">
+                                    <h2
+                                        id="archive-heading"
+                                        class="text-[1rem] font-semibold text-[var(--color-ink-strong)]/90"
+                                    >
+                                        Earlier work
+                                    </h2>
+                                    <span class="text-[11px] text-[var(--color-ink-muted)]">
+                                        Systems, graphics, web &amp; games
+                                    </span>
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2" data-obstacle>
+                                    {archiveWork.map((entry) => (
+                                        <ProjectGridCard entry={entry} sectionKey="archive" />
+                                    ))}
+                                </div>
+                            </section>
+                        )
+                    }
+
+                    <p
+                        data-filter-empty
+                        class="cozy-card hidden rounded-xl px-5 py-7 text-center text-sm text-[var(--color-ink-muted)]"
+                    >
+                        No work items match this combination of filters.
+                    </p>
+                </div>
+            </main>
+        </div>
+
+        <footer
+            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 pb-6 text-[11px] text-[var(--color-ink-muted)]/80"
+        >
+            <span>
+                © {year}{' '}{profile.firstName}{' '}{profile.lastName} · {profile.location}
+            </span>
+            <span>
+                Built with{' '}
+                <a
+                    href="https://astro.build"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-[var(--color-ink-body)] underline decoration-white/20 underline-offset-2 transition-colors hover:text-lime-200 hover:decoration-lime-200/60"
+                    >Astro</a
+                >{' '}
+                &amp;{' '}
+                <a
+                    href="https://tailwindcss.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-[var(--color-ink-body)] underline decoration-white/20 underline-offset-2 transition-colors hover:text-lime-200 hover:decoration-lime-200/60"
+                    >Tailwind CSS</a
+                >
+            </span>
+        </footer>
     </div>
 
     <script>
         import { initWorkFilter } from '../scripts/workFilter'
         import { initRobotCanvas } from '../scripts/robotCanvas'
+        import { initNameArm } from '../scripts/nameArm'
 
         initWorkFilter()
         initRobotCanvas()
+        initNameArm()
     </script>
 </Layout>
