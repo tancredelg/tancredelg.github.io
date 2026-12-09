@@ -29,6 +29,9 @@ interface DroneAgent {
     rotorPhase: number
     orbitOffset: number
     orbitRadius: number
+    path: Vec2[]
+    lastPlanAt: number
+    lastGoal: Vec2
     trail: Vec2[]
 }
 
@@ -309,6 +312,43 @@ function planVisibilityPath(
     return raw.length >= 2 ? filletPath(raw, 15) : [safeStart, safeGoal]
 }
 
+function getPathProjection(
+    pos: Vec2,
+    path: Vec2[],
+): { closest: Vec2; tangent: number; signedCrossTrack: number } {
+    if (path.length < 2) {
+        const p = path[0] ?? pos
+        return { closest: p, tangent: 0, signedCrossTrack: 0 }
+    }
+
+    let bestDistSq = Number.POSITIVE_INFINITY
+    let bestClosest = path[0]
+    let bestTangent = 0
+    let bestCross = 0
+
+    for (let i = 0; i < path.length - 1; i++) {
+        const a = path[i]
+        const b = path[i + 1]
+        const abx = b.x - a.x
+        const aby = b.y - a.y
+        const lenSq = abx * abx + aby * aby
+        const t = lenSq > 1e-6 ? clamp(((pos.x - a.x) * abx + (pos.y - a.y) * aby) / lenSq, 0, 1) : 0
+        const px = a.x + abx * t
+        const py = a.y + aby * t
+        const dSq = (pos.x - px) ** 2 + (pos.y - py) ** 2
+        if (dSq < bestDistSq) {
+            bestDistSq = dSq
+            bestClosest = { x: px, y: py }
+            bestTangent = Math.atan2(aby, abx)
+            const len = Math.sqrt(lenSq) || 1
+            // Signed perpendicular distance: positive when robot is to the right of path tangent
+            bestCross = ((pos.x - px) * -aby + (pos.y - py) * abx) / len
+        }
+    }
+
+    return { closest: bestClosest, tangent: bestTangent, signedCrossTrack: bestCross }
+}
+
 function getLookaheadPoint(
     pos: Vec2,
     path: Vec2[],
@@ -511,6 +551,7 @@ export function initRobotCanvas(): void {
         heading: Math.PI * 0.5,
         steerAngle: 0,
         speed: 0,
+        turnDir: 1 as -1 | 1,
         path: [] as Vec2[],
         rollouts: [] as { pts: Vec2[]; best: boolean; collided: boolean }[],
         trailLeft: [] as Vec2[],
@@ -534,13 +575,8 @@ export function initRobotCanvas(): void {
         hits: [] as LidarHit[],
     }
 
-    // Mode 3: Quadcopter Drone Swarm (3–7 drones, snappy + pitch/roll)
+    // Mode 3: Quadcopter Drone Swarm (3–5 drones, individual paths + pitch/roll)
     let drones: DroneAgent[] = []
-    const swarmNav = {
-        path: [] as Vec2[],
-        lastPlanAt: -10,
-        lastGoal: { x: 0, y: 0 },
-    }
 
     // Mode 4: R2-D2 Astromech Droid running incremental RRT*
     const r2 = {
@@ -633,8 +669,12 @@ export function initRobotCanvas(): void {
         patrolIdx = 1 % Math.max(1, patrolRoute.length)
         patrolSwitchAt = elapsed
 
+        const nextPt = patrolRoute[patrolIdx] ?? { x: startPt.x, y: startPt.y + 60 }
+        const initHeading = Math.atan2(nextPt.y - startPt.y, nextPt.x - startPt.x)
+
         car.x = startPt.x
         car.y = startPt.y
+        car.heading = initHeading
         car.speed = 0
         car.steerAngle = 0
         car.rollouts = []
@@ -645,6 +685,7 @@ export function initRobotCanvas(): void {
 
         rover.x = startPt.x
         rover.y = startPt.y
+        rover.heading = initHeading
         rover.vx = 0
         rover.vy = 0
         rover.path = []
@@ -654,6 +695,7 @@ export function initRobotCanvas(): void {
 
         r2.x = startPt.x
         r2.y = startPt.y
+        r2.heading = initHeading
         r2.vx = 0
         r2.vy = 0
         r2.trail = []
@@ -680,20 +722,33 @@ export function initRobotCanvas(): void {
                 heading: i * 1.4,
                 rotorPhase: Math.random() * Math.PI * 2,
                 orbitOffset: (i * Math.PI * 2) / count,
-                orbitRadius: 20 + (i % 3) * 8,
+                orbitRadius: 30 + (i % 2) * 10,
+                path: [],
+                lastPlanAt: -10,
+                lastGoal: { x: 0, y: 0 },
                 trail: [],
             }
         })
-        swarmNav.path = []
-        swarmNav.lastPlanAt = -10
         updateControlUI()
     }
+
+    let pinnedArrivedAt: number | null = null
 
     const resolveTarget = (agentPos: Vec2): Vec2 => {
         if (pinnedTarget) {
             const dPin = Math.hypot(pinnedTarget.x - agentPos.x, pinnedTarget.y - agentPos.y)
-            if (elapsed - pinnedTarget.setAt > 18 || (dPin < 22 && elapsed - pinnedTarget.setAt > 3)) {
+            if (dPin < 24) {
+                if (pinnedArrivedAt === null) pinnedArrivedAt = elapsed
+            } else {
+                pinnedArrivedAt = null
+            }
+
+            const timedOut = elapsed - pinnedTarget.setAt > 45
+            const restedEnough = pinnedArrivedAt !== null && elapsed - pinnedArrivedAt > 8
+
+            if (timedOut || restedEnough) {
                 pinnedTarget = null
+                pinnedArrivedAt = null
             } else {
                 const safePin = pushOutsideRects(
                     pinnedTarget.x,
@@ -764,54 +819,75 @@ export function initRobotCanvas(): void {
         ctx.restore()
     }
 
-    /** Mode 1: Receding-Horizon Sampling MPC for kinematic Ackermann bicycle */
+    /** Mode 1: Stanley-Feedback Sampling MPC (zero lane oscillation + full reverse corridor tracking) */
     const stepMpcCar = (dt: number): void => {
         const pos = { x: car.x, y: car.y }
         const goal = resolveTarget(pos)
         const goalMoved = Math.hypot(goal.x - car.lastGoal.x, goal.y - car.lastGoal.y)
 
-        if (car.path.length === 0 || goalMoved > 24 || elapsed - car.lastPlanAt > 0.75) {
+        if (car.path.length === 0 || goalMoved > 22 || elapsed - car.lastPlanAt > 0.75) {
             car.path = planVisibilityPath(pos, goal, obstacles, width, height, OBSTACLE_PAD)
             car.lastPlanAt = elapsed
             car.lastGoal = goal
         }
 
         const distToGoal = Math.hypot(goal.x - car.x, goal.y - car.y)
-        const { point: nearPt, tangent: nearHeading } = getLookaheadPoint(pos, car.path, 38, goal)
-        const { point: refPt, tangent: refHeading } = getLookaheadPoint(pos, car.path, 115, goal)
+        const carClearance = minDistToObstacles(car.x, car.y, obstacles, width, height)
+        const { point: refPt, tangent: refHeading } = getLookaheadPoint(pos, car.path, 96, goal)
 
-        // Check if car is inside the inner layout grid (between left & right outer margins) to softly reward parallel lane alignment
-        const minObsLeft = obstacles.length > 0 ? Math.min(...obstacles.map((r) => r.left)) : 120
-        const maxObsRight = obstacles.length > 0 ? Math.max(...obstacles.map((r) => r.right)) : width - 120
-        const inLayoutCorridor = car.x > minObsLeft - 10 && car.x < maxObsRight + 10
+        const wheelbase = 10.5
+        const maxSteer = 0.84
+        const horizonSteps = 14
+        const simDt = 0.11
+        const maxFwd = distToGoal > 12 ? clamp(distToGoal * 1.15, 0, 74) : 0
+        const maxRev = distToGoal > 12 ? -clamp(distToGoal * 0.9, 0, 42) : 0
 
-        const wheelbase = 12
-        const maxSteer = 0.78
-        const horizonSteps = 16
-        const simDt = 0.14
-        const maxFwd = distToGoal > 14 ? clamp(distToGoal * 0.9, 28, 78) : 0
-        const revSpeed = -38
+        // Critically damped Stanley steering law (forward or reverse!)
+        const stanleySteer = (x: number, y: number, h: number, speedMag: number, reverse: boolean): number => {
+            const { tangent, signedCrossTrack } = getPathProjection({ x, y }, car.path)
+            const { point: lp } = getLookaheadPoint({ x, y }, car.path, 26, goal)
+            const lookTangent = Math.atan2(lp.y - y, lp.x - x)
+            const desiredTangent = normalizeAngle(tangent + normalizeAngle(lookTangent - tangent) * 0.42)
 
-        // Candidate (steer, speed) actions: 11 forward arcs + 3 reverse arcs + brake
-        const candidates: { steer: number; speed: number }[] = [
-            { steer: 0, speed: 0 },
-        ]
-        for (let i = -5; i <= 5; i++) {
-            const steer = (i / 5) * maxSteer
-            const v = maxFwd / (1 + Math.abs(steer) * 0.72)
-            candidates.push({ steer, speed: v })
+            if (!reverse) {
+                const headingErr = normalizeAngle(desiredTangent - h)
+                const ctTerm = Math.atan2(1.45 * signedCrossTrack, speedMag + 28)
+                return clamp(headingErr + ctTerm, -maxSteer, maxSteer)
+            }
+            const revHeadingErr = normalizeAngle(desiredTangent - (h + Math.PI))
+            const ctTerm = Math.atan2(1.25 * signedCrossTrack, speedMag + 28)
+            return clamp(-(revHeadingErr - ctTerm), -maxSteer, maxSteer)
         }
-        if (distToGoal > 14) {
-            candidates.push({ steer: -maxSteer * 0.9, speed: revSpeed })
-            candidates.push({ steer: 0, speed: revSpeed })
-            candidates.push({ steer: maxSteer * 0.9, speed: revSpeed })
+
+        type Policy =
+            | { kind: 'fwd'; bias: number }
+            | { kind: 'uturn'; dir: -1 | 1 }
+            | { kind: 'rev' }
+            | { kind: 'rev3pt'; revSteer: number }
+            | { kind: 'stop' }
+
+        const policies: Policy[] = [
+            { kind: 'stop' },
+            { kind: 'fwd', bias: 0 },
+            { kind: 'fwd', bias: -0.22 },
+            { kind: 'fwd', bias: 0.22 },
+            { kind: 'fwd', bias: -0.45 },
+            { kind: 'fwd', bias: 0.45 },
+        ]
+        if (distToGoal > 12) {
+            policies.push({ kind: 'uturn', dir: -1 })
+            policies.push({ kind: 'uturn', dir: 1 })
+            policies.push({ kind: 'rev' })
+            policies.push({ kind: 'rev3pt', revSteer: -maxSteer * 0.9 })
+            policies.push({ kind: 'rev3pt', revSteer: maxSteer * 0.9 })
         }
 
         let bestCost = Number.POSITIVE_INFINITY
-        let bestAction = { steer: 0, speed: 0 }
+        let bestCmd = { steer: 0, speed: 0 }
+        let bestTurnDir: -1 | 1 | null = null
         const visRollouts: { pts: Vec2[]; best: boolean; collided: boolean; cost: number }[] = []
 
-        for (const cand of candidates) {
+        for (const policy of policies) {
             let sx = car.x
             let sy = car.y
             let sh = car.heading
@@ -819,77 +895,133 @@ export function initRobotCanvas(): void {
             let sSteer = car.steerAngle
             const pts: Vec2[] = [{ x: sx, y: sy }]
 
+            let firstSteer = 0
+            let firstSpeed = 0
             let collided = false
             let clearanceCost = 0
-            let progressCost = 0
-            let headingCost = 0
-            let laneCost = 0
+            let trackCost = 0
 
             for (let k = 0; k < horizonSteps; k++) {
-                sSteer += clamp(cand.steer - sSteer, -4.0 * simDt, 4.0 * simDt)
-                sv += (cand.speed - sv) * Math.min(1, simDt * 4.5)
+                let targetSteer = 0
+                let targetSpeed = 0
+
+                if (policy.kind === 'stop') {
+                    targetSteer = 0
+                    targetSpeed = 0
+                } else if (policy.kind === 'fwd') {
+                    const decay = k < 4 ? 1 - k / 4 : 0
+                    targetSteer = clamp(
+                        stanleySteer(sx, sy, sh, Math.abs(sv), false) + policy.bias * decay,
+                        -maxSteer,
+                        maxSteer,
+                    )
+                    targetSpeed = maxFwd / (1 + Math.abs(targetSteer) * 0.7)
+                } else if (policy.kind === 'uturn') {
+                    // Clean forward U-turn when open space is available
+                    if (k < 6) {
+                        targetSteer = policy.dir * maxSteer
+                        targetSpeed = maxFwd * 0.65
+                    } else {
+                        targetSteer = stanleySteer(sx, sy, sh, Math.abs(sv), false)
+                        targetSpeed = maxFwd / (1 + Math.abs(targetSteer) * 0.7)
+                    }
+                } else if (policy.kind === 'rev') {
+                    targetSteer = stanleySteer(sx, sy, sh, Math.abs(sv), true)
+                    targetSpeed = maxRev / (1 + Math.abs(targetSteer) * 0.5)
+                } else {
+                    if (k < 5) {
+                        targetSteer = policy.revSteer
+                        targetSpeed = maxRev
+                    } else {
+                        targetSteer = stanleySteer(sx, sy, sh, Math.abs(sv), false)
+                        targetSpeed = maxFwd / (1 + Math.abs(targetSteer) * 0.7)
+                    }
+                }
+
+                if (k === 0) {
+                    firstSteer = targetSteer
+                    firstSpeed = targetSpeed
+                }
+
+                sSteer += clamp(targetSteer - sSteer, -5.8 * simDt, 5.8 * simDt)
+                sv += (targetSpeed - sv) * Math.min(1, simDt * 5.8)
                 sh = normalizeAngle(sh + (sv / wheelbase) * Math.tan(sSteer) * simDt)
                 sx += Math.cos(sh) * sv * simDt
                 sy += Math.sin(sh) * sv * simDt
                 pts.push({ x: sx, y: sy })
 
                 const clr = minDistToObstacles(sx, sy, obstacles, width, height)
-                if (clr < 9.5) {
+                if (clr < 5.8) {
                     collided = true
-                    clearanceCost += 8000 + (9.5 - clr) * 400
-                } else if (clr < 18) {
-                    clearanceCost += ((18 - clr) / 8.5) ** 2 * 38
+                    clearanceCost += 3500 + (5.8 - clr) * 250
+                } else if (clr < 10.5) {
+                    clearanceCost += ((10.5 - clr) / 4.7) ** 2 * 14
                 }
 
-                // Early + mid-horizon heading & progress tracking so the car turns into the path immediately
-                if (k === 3) {
-                    progressCost += Math.hypot(sx - nearPt.x, sy - nearPt.y) * 0.55
-                    headingCost += Math.abs(normalizeAngle(sh - nearHeading)) * 24
-                } else if (k === 8) {
-                    progressCost += Math.hypot(sx - refPt.x, sy - refPt.y) * 0.4
-                    headingCost += Math.abs(normalizeAngle(sh - refHeading)) * 18
-                }
-
-                // Soft lane-guide alignment inside the webpage grid corridors (parallel to horizontal/vertical aisles)
-                if (inLayoutCorridor && k === 6) {
-                    const snapCardinal = Math.round(sh / (Math.PI * 0.5)) * (Math.PI * 0.5)
-                    laneCost += Math.abs(normalizeAngle(sh - snapCardinal)) * 10
+                if (k === 5 || k === 10) {
+                    trackCost += Math.hypot(sx - refPt.x, sy - refPt.y) * 0.3
                 }
             }
 
             const endDist = Math.hypot(sx - refPt.x, sy - refPt.y)
-            const endHeadingErr = Math.abs(normalizeAngle(sh - refHeading))
-            const steerDeltaCost = Math.abs(cand.steer - car.steerAngle) * 10
-            const reversePenalty = cand.speed < -1 ? 26 : 0
-            const stopPenalty = Math.abs(cand.speed) < 1 && distToGoal > 16 ? 55 : 0
+            const biasCost = policy.kind === 'fwd' ? Math.abs(policy.bias) * 32 : 0
+            // Only penalize continuous reverse when genuinely in open space; in narrow gaps, back out cleanly first
+            const hasRoomToTurn = carClearance > 22
+            const reverseCost =
+                policy.kind === 'rev'
+                    ? hasRoomToTurn
+                        ? 85
+                        : 12
+                    : policy.kind === 'rev3pt'
+                      ? 14
+                      : policy.kind === 'uturn'
+                        ? 10
+                        : 0
+
+            // Break left/right symmetry with turn-direction commitment hysteresis
+            const pDir: -1 | 1 | null =
+                policy.kind === 'uturn'
+                    ? policy.dir
+                    : policy.kind === 'rev3pt'
+                      ? (policy.revSteer >= 0 ? 1 : -1)
+                      : null
+            const symmetryBias = pDir === null ? 0 : pDir === car.turnDir ? -14 : 6
+
+            const stopCost = policy.kind === 'stop' && distToGoal > 14 ? 140 : 0
+            const endAlign =
+                policy.kind === 'rev'
+                    ? Math.abs(normalizeAngle(sh + Math.PI - refHeading)) * 10
+                    : Math.abs(normalizeAngle(sh - refHeading)) * 12
 
             const cost =
-                endDist * 1.35 +
-                progressCost +
-                headingCost +
-                endHeadingErr * 16 +
-                laneCost +
+                endDist * 1.45 +
+                trackCost +
+                endAlign +
                 clearanceCost +
-                steerDeltaCost +
-                reversePenalty +
-                stopPenalty
+                biasCost +
+                reverseCost +
+                symmetryBias +
+                stopCost
 
             visRollouts.push({ pts, best: false, collided, cost })
 
             if (cost < bestCost) {
                 bestCost = cost
-                bestAction = cand
+                bestCmd = { steer: firstSteer, speed: firstSpeed }
+                bestTurnDir = pDir
             }
         }
 
-        // Keep top 5 lowest-cost rollouts for subtle MPC horizon visualization
+        if (bestTurnDir !== null) {
+            car.turnDir = bestTurnDir
+        }
+
         visRollouts.sort((a, b) => a.cost - b.cost)
         if (visRollouts.length > 0) visRollouts[0].best = true
-        car.rollouts = visRollouts.slice(0, 5)
+        car.rollouts = visRollouts.slice(0, 4)
 
-        // Apply winning control strictly through the kinematic bicycle model (no holonomic sliding!)
-        car.steerAngle += clamp(bestAction.steer - car.steerAngle, -4.2 * dt, 4.2 * dt)
-        car.speed += (bestAction.speed - car.speed) * Math.min(1, dt * 4.8)
+        car.steerAngle += clamp(bestCmd.steer - car.steerAngle, -5.8 * dt, 5.8 * dt)
+        car.speed += (bestCmd.speed - car.speed) * Math.min(1, dt * 5.8)
 
         const nextHeading = normalizeAngle(
             car.heading + (car.speed / wheelbase) * Math.tan(car.steerAngle) * dt,
@@ -897,14 +1029,13 @@ export function initRobotCanvas(): void {
         const nextX = car.x + Math.cos(nextHeading) * car.speed * dt
         const nextY = car.y + Math.sin(nextHeading) * car.speed * dt
 
-        // Only advance if collision-free; if a sudden scroll puts an obstacle in front, brake cleanly
-        if (minDistToObstacles(nextX, nextY, obstacles, width, height) >= HARD_PAD) {
+        if (minDistToObstacles(nextX, nextY, obstacles, width, height) >= 5.2) {
             car.heading = nextHeading
             car.x = nextX
             car.y = nextY
         } else {
-            car.speed *= -0.35
-            const safe = pushOutsideRects(car.x, car.y, obstacles, HARD_PAD, width, height)
+            car.speed *= -0.4
+            const safe = pushOutsideRects(car.x, car.y, obstacles, 5.5, width, height)
             car.x = safe.x
             car.y = safe.y
         }
@@ -1155,7 +1286,7 @@ export function initRobotCanvas(): void {
         ctx.restore()
     }
 
-    /** Mode 3: Faster Quadcopter Drone Swarm with pronounced pitch/roll */
+    /** Mode 3: Faster Quadcopter Drone Swarm — individual visibility-graph paths + smooth damped arrival */
     const stepSwarm = (dt: number): void => {
         if (drones.length === 0) return
 
@@ -1167,27 +1298,31 @@ export function initRobotCanvas(): void {
         }
         const centroid = { x: cx / drones.length, y: cy / drones.length }
         const goal = resolveTarget(centroid)
-        const goalMoved = Math.hypot(goal.x - swarmNav.lastGoal.x, goal.y - swarmNav.lastGoal.y)
-
-        if (swarmNav.path.length === 0 || goalMoved > 24 || elapsed - swarmNav.lastPlanAt > 0.65) {
-            swarmNav.path = planVisibilityPath(centroid, goal, obstacles, width, height, OBSTACLE_PAD + 2)
-            swarmNav.lastPlanAt = elapsed
-            swarmNav.lastGoal = goal
-        }
 
         for (let i = 0; i < drones.length; i++) {
             const drone = drones[i]
             const dronePos = { x: drone.x, y: drone.y }
-            const { point: lookahead } = getLookaheadPoint(dronePos, swarmNav.path, 38, goal)
 
-            // Collapse formation smoothly in narrow corridors so drones fly cleanly without grazing walls
+            // Each drone plans its own Visibility Graph path so stragglers always navigate around obstacles!
+            const gMoved = Math.hypot(goal.x - drone.lastGoal.x, goal.y - drone.lastGoal.y)
+            if (drone.path.length === 0 || gMoved > 22 || elapsed - drone.lastPlanAt > 0.55) {
+                drone.path = planVisibilityPath(dronePos, goal, obstacles, width, height, OBSTACLE_PAD + 2)
+                drone.lastPlanAt = elapsed
+                drone.lastGoal = { x: goal.x, y: goal.y }
+            }
+
+            const { point: lookahead } = getLookaheadPoint(dronePos, drone.path, 42, goal)
+            const distToGoal = Math.hypot(goal.x - drone.x, goal.y - drone.y)
+
+            // Fly in a clean steady formation while cruising; only orbit gently once near the final goal
             const clearance = minDistToObstacles(lookahead.x, lookahead.y, obstacles, width, height)
             const effRadius =
-                clearance < 24 ? 0 : clearance < 40 ? drone.orbitRadius * 0.35 : drone.orbitRadius
-            const orbitAngle = elapsed * 0.85 + drone.orbitOffset
+                clearance < 24 ? 0 : clearance < 42 ? drone.orbitRadius * 0.35 : drone.orbitRadius
+            const formationAngle =
+                distToGoal < 65 ? drone.orbitOffset + elapsed * 0.55 : drone.orbitOffset
             const rawTarget = {
-                x: lookahead.x + Math.cos(orbitAngle) * effRadius,
-                y: lookahead.y + Math.sin(orbitAngle) * effRadius,
+                x: lookahead.x + Math.cos(formationAngle) * effRadius,
+                y: lookahead.y + Math.sin(formationAngle) * effRadius,
             }
             const safeTarget = pushOutsideRects(
                 rawTarget.x,
@@ -1201,12 +1336,13 @@ export function initRobotCanvas(): void {
             const dx = safeTarget.x - drone.x
             const dy = safeTarget.y - drone.y
             const dist = Math.hypot(dx, dy) || 1
-            let vxTarget = (dx / dist) * clamp(dist * 1.05, 24, 92)
-            let vyTarget = (dy / dist) * clamp(dist * 1.05, 24, 92)
+            const desiredSpd = clamp(dist * 1.65, 0, 126)
+            let vxTarget = (dx / dist) * desiredSpd
+            let vyTarget = (dy / dist) * desiredSpd
 
-            const rep = computeSoftRepulsion(drone.x, drone.y, obstacles, 30)
-            vxTarget += rep.x * 190
-            vyTarget += rep.y * 190
+            const rep = computeSoftRepulsion(drone.x, drone.y, obstacles, 28)
+            vxTarget += rep.x * 165
+            vyTarget += rep.y * 165
 
             for (let j = 0; j < drones.length; j++) {
                 if (i === j) continue
@@ -1214,25 +1350,25 @@ export function initRobotCanvas(): void {
                 const sx = drone.x - other.x
                 const sy = drone.y - other.y
                 const sd = Math.hypot(sx, sy) || 0.01
-                if (sd < 46) {
-                    const push = ((46 - sd) / 46) ** 1.4 * 185
+                if (sd < 36) {
+                    const push = ((36 - sd) / 36) ** 2 * 115
                     vxTarget += (sx / sd) * push
                     vyTarget += (sy / sd) * push
-                } else if (sd < 135) {
-                    vxTarget += other.vx * 0.1
-                    vyTarget += other.vy * 0.1
+                } else if (sd < 120) {
+                    vxTarget += other.vx * 0.08
+                    vyTarget += other.vy * 0.08
                 }
             }
 
             const prevVx = drone.vx
             const prevVy = drone.vy
-            drone.vx += (vxTarget - drone.vx) * Math.min(1, dt * 5.2)
-            drone.vy += (vyTarget - drone.vy) * Math.min(1, dt * 5.2)
+            drone.vx += (vxTarget - drone.vx) * Math.min(1, dt * 4.8)
+            drone.vy += (vyTarget - drone.vy) * Math.min(1, dt * 4.8)
 
             const speed = Math.hypot(drone.vx, drone.vy)
-            if (speed > 98) {
-                drone.vx = (drone.vx / speed) * 98
-                drone.vy = (drone.vy / speed) * 98
+            if (speed > 132) {
+                drone.vx = (drone.vx / speed) * 132
+                drone.vy = (drone.vy / speed) * 132
             }
 
             const instAx = (drone.vx - prevVx) / Math.max(dt, 0.008)
@@ -1252,8 +1388,8 @@ export function initRobotCanvas(): void {
             }
         }
 
-        // Pairwise hard separation
-        const minSep = 28
+        // Soft emergency overlap prevention only if drones genuinely touch (< 18px)
+        const minSep = 18
         for (let i = 0; i < drones.length; i++) {
             for (let j = i + 1; j < drones.length; j++) {
                 const a = drones[i]
@@ -1267,7 +1403,7 @@ export function initRobotCanvas(): void {
                         sy = 0
                         sd = 1
                     }
-                    const overlap = (minSep - sd) * 0.52
+                    const overlap = (minSep - sd) * 0.35
                     const nx = sx / sd
                     const ny = sy / sd
                     a.x -= nx * overlap
@@ -1423,21 +1559,34 @@ export function initRobotCanvas(): void {
         }
     }
 
-    /** Mode 4: R2-D2 Astromech Droid running incremental RRT* */
+    const extractR2Path = (goal: Vec2): void => {
+        if (r2.goalNodeIdx === -1) return
+        const raw: Vec2[] = [goal]
+        let cur = r2.goalNodeIdx
+        let guard = 0
+        while (cur !== -1 && guard < r2.nodes.length + 2) {
+            raw.push({ x: r2.nodes[cur].x, y: r2.nodes[cur].y })
+            cur = r2.nodes[cur].parent
+            guard++
+        }
+        raw.reverse()
+        r2.path = filletPath(raw, 12)
+    }
+
+    /** Mode 4: R2-D2 Astromech Droid running incremental RRT* (live path updates on every rewire!) */
     const growRRTStar = (goal: Vec2, iterations: number): void => {
         const maxNodes = 520
         const stepSize = 34
         const rewireRadius = 56
         const losPad = OBSTACLE_PAD - 2
+        let treeImproved = false
 
         for (let iter = 0; iter < iterations && r2.nodes.length < maxNodes; iter++) {
-            // 25% goal bias for reliable long-range connections + 75% uniform space exploration
             const sample: Vec2 =
                 Math.random() < 0.25
                     ? goal
                     : { x: 14 + Math.random() * (width - 28), y: 14 + Math.random() * (height - 28) }
 
-            // Find nearest existing node
             let nearestIdx = 0
             let nearestDist = Number.POSITIVE_INFINITY
             for (let i = 0; i < r2.nodes.length; i++) {
@@ -1460,7 +1609,6 @@ export function initRobotCanvas(): void {
             if (isInsideAny(newPt.x, newPt.y, obstacles, losPad)) continue
             if (!hasLineOfSight(nearest, newPt, obstacles, losPad)) continue
 
-            // RRT* choose best parent within rewireRadius
             let bestParent = nearestIdx
             let bestCost = nearest.cost + d
             const neighbors: number[] = []
@@ -1480,7 +1628,6 @@ export function initRobotCanvas(): void {
             const newIdx = r2.nodes.length
             r2.nodes.push({ x: newPt.x, y: newPt.y, parent: bestParent, cost: bestCost })
 
-            // RRT* rewire neighbors if routing through newIdx is cheaper
             for (const nIdx of neighbors) {
                 if (nIdx === bestParent) continue
                 const nb = r2.nodes[nIdx]
@@ -1488,27 +1635,27 @@ export function initRobotCanvas(): void {
                 if (bestCost + nd < nb.cost && hasLineOfSight(newPt, nb, obstacles, losPad)) {
                     nb.parent = newIdx
                     nb.cost = bestCost + nd
+                    treeImproved = true
                 }
             }
 
-            // Check goal connection
             const distToGoal = Math.hypot(newPt.x - goal.x, newPt.y - goal.y)
-            if (distToGoal < 36 && hasLineOfSight(newPt, goal, obstacles, losPad)) {
-                if (
-                    r2.goalNodeIdx === -1 ||
-                    bestCost + distToGoal < r2.nodes[r2.goalNodeIdx].cost
-                ) {
+            if (distToGoal < 38 && hasLineOfSight(newPt, goal, obstacles, losPad)) {
+                const existingCost =
+                    r2.goalNodeIdx === -1
+                        ? Number.POSITIVE_INFINITY
+                        : r2.nodes[r2.goalNodeIdx].cost +
+                          Math.hypot(r2.nodes[r2.goalNodeIdx].x - goal.x, r2.nodes[r2.goalNodeIdx].y - goal.y)
+                if (bestCost + distToGoal < existingCost) {
                     r2.goalNodeIdx = newIdx
-                    const raw: Vec2[] = [goal]
-                    let cur = newIdx
-                    while (cur !== -1) {
-                        raw.push({ x: r2.nodes[cur].x, y: r2.nodes[cur].y })
-                        cur = r2.nodes[cur].parent
-                    }
-                    raw.reverse()
-                    r2.path = filletPath(raw, 12)
+                    treeImproved = true
                 }
             }
+        }
+
+        // Re-extract R2's active path whenever RRT* rewires or finds a better goal connection!
+        if (treeImproved && r2.goalNodeIdx !== -1) {
+            extractR2Path(goal)
         }
     }
 
@@ -1839,6 +1986,7 @@ export function initRobotCanvas(): void {
         if (!shouldAnimate()) return
         if (!isOverBackground(e.clientX, e.clientY, e.target)) return
         pinnedTarget = { x: e.clientX, y: e.clientY, setAt: elapsed }
+        pinnedArrivedAt = null
     })
 
     document.documentElement.addEventListener('mouseleave', () => {
